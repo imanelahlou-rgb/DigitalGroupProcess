@@ -161,6 +161,24 @@ app.get(['/quizz-module-1', '/quizz-module-1/'], (_req, res) => {
   res.sendFile(path.join(ROOT, 'quizz-module-1', 'index.html'));
 });
 
+// Pages d'offres : servies aussi à leur adresse sans « index.html » (le statique général a index: false)
+const OFFER_PAGES = [
+  'formation-ia',
+  'systemes-agentiques',
+  'ontologies-metier',
+  'conseil-erp-blockchain',
+  'contenu-publicitaire-ia',
+];
+OFFER_PAGES.forEach((page) => {
+  app.use(`/${page}`, express.static(path.join(ROOT, page), {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      }
+    },
+  }));
+});
+
 // Marketing site (static)
 app.get(['/', '/index.html'], (_req, res) => {
   res.sendFile(path.join(ROOT, 'index.html'));
