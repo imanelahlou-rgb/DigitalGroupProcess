@@ -9,6 +9,7 @@ const {
 } = require('./knowledge');
 const { exportSessionToken, importSessionToken } = require('./sessionToken');
 const { saveEvaluationLead, saveEvaluationResult } = require('./airtable');
+const { parseConsent } = require('./consent');
 
 const sessions = new Map();
 const SESSION_TTL_MS = 4 * 60 * 60 * 1000;
@@ -66,7 +67,8 @@ function parseLead(body) {
   else throw httpError(400, 'Indiquez si votre rôle implique des compétences techniques.');
 
   const profilQcm = roleTechnique ? 'technique' : 'non-technique';
-  return { prenom, nom, email, telephone, metier, niveauDeclare, roleTechnique, profilQcm };
+  const consent = parseConsent(src);
+  return { prenom, nom, email, telephone, metier, niveauDeclare, roleTechnique, profilQcm, consent };
 }
 
 function createSession(profile) {
@@ -179,6 +181,7 @@ async function startQuiz(body) {
       metier: lead.metier,
       niveauDeclare: lead.niveauDeclare,
       profilQcm: lead.profilQcm,
+      consent: lead.consent,
       dateDernierPassage: new Date().toISOString(),
     });
   } catch (err) {
@@ -210,6 +213,7 @@ async function finishSession(session, lastAnswer) {
       metier: session.profile.metier,
       niveauDeclare: session.profile.niveauDeclare,
       profilQcm: session.profilQcm,
+      consent: session.profile.consent,
       score: summary.totalScore,
       niveauCalcule: summary.level,
       recommandation: summary.recommendation,

@@ -29,6 +29,9 @@ function assert(c, m) {
     metier: 'Ingénieur réseau',
     niveauDeclare: 'Confortable',
     roleTechnique: 'oui',
+    consentVersion: '2026-12-30',
+    accordDonnees: true,
+    accordEmails: false,
   };
   let s = await post('/api/session/start', lead);
   assert(s.sessionId && s.sessionToken && s.inputMode === 'choice', 'start');

@@ -5,6 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const { startQuiz, submitAnswer } = require('./quizEngine');
 const { getQuizTitle } = require('./knowledge');
+const { isSimulation } = require('./airtable');
 const {
   login: academyLogin,
   logout: academyLogout,
@@ -61,6 +62,7 @@ app.get('/api/health', (_req, res) => {
     format: 'qcm',
     hasGeminiKey: Boolean(process.env.GEMINI_API_KEY),
     hasAirtable: Boolean(process.env.AIRTABLE_API_KEY && process.env.AIRTABLE_BASE_ID),
+    evaluationStorage: isSimulation() ? 'simulation' : 'airtable',
     academyConfigured: Boolean(process.env.ACADEMY_ACCESS_CODE && process.env.ACADEMY_SESSION_SECRET),
   });
 });
