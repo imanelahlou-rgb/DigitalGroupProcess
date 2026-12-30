@@ -1,4 +1,21 @@
+const { proofText } = require('./consent');
+
 const TABLE = () => process.env.AIRTABLE_TABLE_NAME || 'Prospects';
+
+/**
+ * Le suivi commercial automatique part des fiches « nouveau », puis relance celles
+ * déjà contactées. Une fiche d'évaluation reçoit donc un autre statut.
+ */
+const STATUT_EVALUATION = 'En attente';
+const STATUTS_RELANCES = ['envoyé', 'relancé', 'Contacté', 'Relancé', 'sans_réponse'];
+
+/** Sans ces champs, on n'enregistre rien : une fiche sans preuve d'accord ne doit pas exister. */
+const CHAMPS_OBLIGATOIRES = ['statut', 'accord_emails', 'accord_date', 'accord_preuve'];
+
+/** Les aperçus Vercel partagent les clés de la vraie base : ils n'y écrivent jamais. */
+function isSimulation() {
+  return process.env.VERCEL_ENV === 'preview';
+}
 
 function config() {
   const token = process.env.AIRTABLE_API_KEY || '';
@@ -70,6 +87,7 @@ async function writeFields(method, recordPath, fields) {
         (/select option/i.test(error.message || '') && /evaluation/.test(error.message || ''));
       const key = missing || (dropSource && 'source' in remaining ? 'source' : null);
       if (!key || !(key in remaining) || error.status !== 422) throw error;
+      if (CHAMPS_OBLIGATOIRES.includes(key)) throw error;
       delete remaining[key];
       dropped.push(key);
     }
@@ -79,11 +97,15 @@ async function writeFields(method, recordPath, fields) {
   throw err;
 }
 
-async function findByEmail(email) {
+async function findAllByEmail(email) {
   const formula = `LOWER({email})='${escapeFormula(email.toLowerCase())}'`;
-  const query = `${encodeURIComponent(config().table)}?maxRecords=1&filterByFormula=${encodeURIComponent(formula)}`;
+  const query = `${encodeURIComponent(config().table)}?filterByFormula=${encodeURIComponent(formula)}`;
   const data = await airtableRequest(query);
-  return data.records?.[0] || null;
+  return data.records || [];
+}
+
+async function findByEmail(email) {
+  return (await findAllByEmail(email))[0] || null;
 }
 
 function pickDefined(fields) {
@@ -94,11 +116,27 @@ function pickDefined(fields) {
   return out;
 }
 
+function consentFields(consent, previous = {}) {
+  const lines = [proofText(consent)];
+  const statut = previous.statut;
+  const fields = {
+    accord_emails: consent.emails ? 'oui' : 'non',
+    accord_date: consent.date,
+  };
+  if (!statut || statut === 'nouveau' || (!consent.emails && STATUTS_RELANCES.includes(statut))) {
+    fields.statut = STATUT_EVALUATION;
+    if (statut) lines.push(`Statut avant ce passage : ${statut}`);
+  }
+  if (previous.accord_preuve) lines.push('', previous.accord_preuve);
+  fields.accord_preuve = lines.join('\n').slice(0, 90000);
+  return fields;
+}
+
 /**
  * Upsert Prospects by email.
  * Form "métier" maps to existing Airtable column "poste".
  */
-async function upsertProspect(profile) {
+async function upsertProspect(profile, { recordConsent }) {
   const table = encodeURIComponent(config().table);
   const fields = pickDefined({
     prenom: profile.prenom,
@@ -115,15 +153,23 @@ async function upsertProspect(profile) {
     date_dernier_passage: profile.dateDernierPassage,
   });
 
-  const existing = await findByEmail(profile.email);
+  const [existing, ...doubles] = await findAllByEmail(profile.email);
   if (existing) {
-    const { dropped } = await writeFields('PATCH', `${table}/${existing.id}`, fields);
+    // Même adresse sur plusieurs fiches : aucune ne doit rester dans l'envoi automatique.
+    for (const double of recordConsent ? doubles : []) {
+      const { statut, accord_preuve } = consentFields(profile.consent, double.fields);
+      if (statut) await writeFields('PATCH', `${table}/${double.id}`, { statut, accord_preuve });
+    }
+    const { dropped } = await writeFields('PATCH', `${table}/${existing.id}`, {
+      ...fields,
+      ...(recordConsent ? consentFields(profile.consent, existing.fields) : {}),
+    });
     return { id: existing.id, created: false, dropped };
   }
 
   const { result: created, dropped } = await writeFields('POST', table, {
     ...fields,
-    statut: 'nouveau',
+    ...consentFields(profile.consent),
     offre_cible: 'Formation IA',
     source: 'evaluation',
     notes: "Formulaire d'évaluation de niveau IA — digitalprocessgrp.com/evaluation",
@@ -138,17 +184,25 @@ async function upsertProspect(profile) {
 }
 
 async function saveEvaluationLead(profile) {
-  return upsertProspect({
-    ...profile,
-    dateDernierPassage: profile.dateDernierPassage || new Date().toISOString(),
-  });
+  if (isSimulation()) return { id: 'apercu', created: false, dropped: [] };
+  return upsertProspect(
+    {
+      ...profile,
+      dateDernierPassage: profile.dateDernierPassage || new Date().toISOString(),
+    },
+    { recordConsent: true }
+  );
 }
 
 async function saveEvaluationResult(profile) {
-  return upsertProspect({
-    ...profile,
-    dateDernierPassage: profile.dateDernierPassage || new Date().toISOString(),
-  });
+  if (isSimulation()) return { id: 'apercu', created: false, dropped: [] };
+  return upsertProspect(
+    {
+      ...profile,
+      dateDernierPassage: profile.dateDernierPassage || new Date().toISOString(),
+    },
+    { recordConsent: false }
+  );
 }
 
 module.exports = {
@@ -156,4 +210,5 @@ module.exports = {
   saveEvaluationResult,
   upsertProspect,
   findByEmail,
+  isSimulation,
 };

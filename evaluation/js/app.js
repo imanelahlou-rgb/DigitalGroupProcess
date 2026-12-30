@@ -5,6 +5,7 @@
   const startForm = document.getElementById('start-form');
   const startBtn = document.getElementById('start-btn');
   const formError = document.getElementById('form-error');
+  const consentError = document.getElementById('consent-error');
   const progressNum = document.getElementById('progress-num');
   const progressFill = document.getElementById('progress-fill');
   const thinkingEl = document.getElementById('thinking');
@@ -181,8 +182,24 @@
     if (!roleTechnique) {
       return { error: 'Indiquez si votre rôle implique des compétences techniques.' };
     }
+    if (!startForm.accordDonnees.checked) {
+      return {
+        consentError: "Cochez cette case pour commencer : elle permet d'utiliser vos réponses.",
+      };
+    }
     return {
-      value: { prenom, nom, email, telephone, metier, niveauDeclare, roleTechnique },
+      value: {
+        prenom,
+        nom,
+        email,
+        telephone,
+        metier,
+        niveauDeclare,
+        roleTechnique,
+        accordDonnees: true,
+        accordEmails: startForm.accordEmails.checked,
+        consentVersion: startForm.querySelector('[data-consent-version]').dataset.consentVersion,
+      },
     };
   }
 
@@ -195,6 +212,12 @@
       return;
     }
     showFormError('');
+    consentError.hidden = !lead.consentError;
+    consentError.textContent = lead.consentError || '';
+    if (lead.consentError) {
+      startForm.accordDonnees.focus();
+      return;
+    }
     setBusy(true);
     try {
       const state = await api('/api/session/start', lead.value);

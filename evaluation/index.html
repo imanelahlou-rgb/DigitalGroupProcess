@@ -118,6 +118,18 @@
               </label>
             </div>
           </fieldset>
+          <div class="consent-block" data-consent-version="2026-12-30">
+            <p class="consent-info" id="consent-info">Digital Process Group (Imane Lahlou) utilise ces informations pour évaluer votre niveau en IA, vous donner votre résultat et vous proposer une formation adaptée si vous le demandez. Elles sont gardées aux États-Unis, dans l'outil Airtable, pendant 12 mois. Vous pouvez les consulter, les corriger ou les faire effacer en écrivant à contact@digitalprocessgrp.com.</p>
+            <label class="consent-option">
+              <input type="checkbox" id="accordDonnees" name="accordDonnees" aria-describedby="consent-info" required />
+              <span><span class="consent-text">J'ai lu l'information ci-dessus et j'accepte que Digital Process Group utilise ces données et mes réponses pour évaluer mon niveau en IA et me donner mon résultat.</span> <span class="req">*</span></span>
+            </label>
+            <p id="consent-error" class="form-error" role="alert" hidden></p>
+            <label class="consent-option">
+              <input type="checkbox" id="accordEmails" name="accordEmails" />
+              <span><span class="consent-text">J'accepte de recevoir par e-mail les conseils et les offres de formation de Digital Process Group. Je peux me désinscrire à tout moment. Cette case ne change pas mon résultat.</span> <span class="optional">(facultatif)</span></span>
+            </label>
+          </div>
           <button type="submit" class="btn-cta" id="start-btn">
             Commencer le quiz
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
